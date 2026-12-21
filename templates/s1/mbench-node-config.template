@@ -1,0 +1,32 @@
+pwd=`/bin/pwd`
+# use IP if running on the bastion
+source ${REG_ROOT}/templates/common/functions
+ocp_host=$(resolve_ssh_host "$REG_OCPHOST") || return 1
+
+k8susr=$REG_KNI_USER
+tags=datapath:mbench
+
+#NAME       STATUS   ROLES                  AGE   VERSION
+#master-0   Ready    control-plane,master   21h   v1.27.6+98158f9
+#master-1   Ready    control-plane,master   21h   v1.27.6+98158f9
+#master-2   Ready    control-plane,master   21h   v1.27.6+98158f9
+#worker-0   Ready    worker                 21h   v1.27.6+98158f9
+#worker-1   Ready    worker                 21h   v1.27.6+98158f9
+#worker-2   Ready    worker                 21h   v1.27.6+98158f9
+#worker-3   Ready    worker                 21h   v1.27.6+98158f9
+#worker-4   Ready    worker                 21h   v1.27.6+98158f9
+
+
+# regular worker nodes
+worker1=worker-1  # Tester 1
+worker2=worker-2  # Tester 2
+worker3=worker-0  # system-under-test
+sut_node=$worker3
+
+if [ "$TPL_SRIOV" == 1 ] || [ "$TPL_MACVLAN" == 1 ] ; then
+   annotation_opt=",annotations:server-${worker1_servers}:$pwd/annotations.json,annotations:client-${worker1_clients}:$pwd/annotations.json"
+   annotation_opt+=",annotations:server-${worker2_servers}:$pwd/annotations.json,annotations:client-${worker2_clients}:$pwd/annotations.json"
+   annotation_opt+=",annotations:server-${worker3_servers}:$pwd/annotations.json,annotations:client-${worker3_clients}:$pwd/annotations.json"
+fi
+
+resources_opt=",resources:default:$pwd/resource-burstable.json"

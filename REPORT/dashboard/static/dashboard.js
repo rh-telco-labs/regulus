@@ -1682,6 +1682,11 @@ function renderResultsTable(results) {
             <td>${result.wsize || '-'}</td>
             <td data-order="${result.mean || 0}"><strong>${result.mean ? result.mean.toFixed(2) : '-'}</strong></td>
             <td>${result.unit || '-'}</td>
+            <td>${result.frame_size ?? '-'}</td>
+            <td data-order="${result.validated_rate_pct ?? -1}">${result.validated_rate_pct != null ? result.validated_rate_pct.toFixed(3) : '-'}</td>
+            <td data-order="${result.bandwidth_gbps ?? -1}">${result.bandwidth_gbps != null ? result.bandwidth_gbps.toFixed(3) : '-'}</td>
+            <td data-order="${result.loss_pct ?? -1}">${result.loss_pct != null ? result.loss_pct.toFixed(4) : '-'}</td>
+            <td data-order="${result.latency_us ?? -1}">${result.latency_us != null ? result.latency_us.toFixed(1) : '-'}</td>
             <td>${result.busy_cpu !== null && result.busy_cpu !== undefined ? result.busy_cpu.toFixed(1) : '-'}</td>
         `;
     });

@@ -12,7 +12,9 @@ import shlex
 
 def run_cmd(cmd, check=True):
     """Run command and return output - USE ONLY with safe, quoted inputs"""
-    result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    # Use stdout/stderr=PIPE + universal_newlines instead of capture_output/text,
+    # which were only added in Python 3.7, so this runs on Python 3.6 hosts (e.g. RHEL 8).
+    result = subprocess.run(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
     if check and result.returncode != 0:
         print(f"[ERROR] Command failed: {cmd}", file=sys.stderr)
         print(f"[ERROR] {result.stderr}", file=sys.stderr)

@@ -1,0 +1,13 @@
+[
+  {
+    "name": "testpmd-hugepages",
+    "volume": {
+      "emptyDir": {
+        "medium": "HugePages-1Gi"
+      }
+    },
+    "volumeMount": {
+      "mountPath": "/dev/hugepages"
+    }
+  }
+]

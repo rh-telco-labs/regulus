@@ -30,6 +30,9 @@ export REG_OVN_NIC_MTU=
 export REG_SRIOV_NIC=""
 export REG_SRIOV_MTU""
 export REG_SRIOV_NIC_MODEL=""   # valid models: CX5,CX6,E810,E820,X710,XXV710,BF3
+# SR-IOV device-plugin resource name (the name under openshift.io/). Must be unique
+# per policy. Leave empty to use the default "regulus_nic".
+export REG_SRIOV_RESOURCE_NAME=""
 
 # For MACVLAN
 export REG_MACVLAN_NIC=""

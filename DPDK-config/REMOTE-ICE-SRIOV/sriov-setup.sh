@@ -217,7 +217,7 @@ install_ofed()
 
 install() {
     DPRINT $LINENO "Enter=setup" 
-    if [[ "${REG_DPDK_NIC_MODEL}" == "CX6"   ]]; then
+    if [[ "${TREX_DPDK_NIC_MODEL}" == "CX6"   ]]; then
 		DPRINT $LINENO "I am CX6"
         # MLX NICs need OFED driver. Do the follows:
         #   yum install -y rdma-core-devel libibverbs-utils
@@ -229,12 +229,12 @@ install() {
 		install_ofed
 		exit 0;
     else
-		DPRINT $LINENO "I am NOT CX6, ${REG_DPDK_NIC_MODEL} "
+		DPRINT $LINENO "I am NOT CX6, ${TREX_DPDK_NIC_MODEL} "
         modprobe vfio-pci
     fi
 
    	pf_pci=$(realpath /sys/class/net/${TREX_SRIOV_INTERFACE_1}/device| awk -F '/' '{print $NF}')
-    if [[ "${REG_DPDK_NIC_MODEL}" == "CX6"   ]]; then
+    if [[ "${TREX_DPDK_NIC_MODEL}" == "CX6"   ]]; then
        echo CMD: bind_driver mlx5_core ${pf_pci}
        bind_driver mlx5_core "${pf_pci}"
     else 
@@ -243,7 +243,7 @@ install() {
    fi
 
     pf_pci=$(realpath /sys/class/net/${TREX_SRIOV_INTERFACE_2}/device | awk -F '/' '{print $NF}')
-    if [[ "{REG_DPDK_NIC_MODEL}" == "CX6"   ]]; then
+    if [[ "${TREX_DPDK_NIC_MODEL}" == "CX6"   ]]; then
        echo CMD: bind_driver mlx5_core ${pf_pci}
        bind_driver mlx5_core "${pf_pci}"
     else 

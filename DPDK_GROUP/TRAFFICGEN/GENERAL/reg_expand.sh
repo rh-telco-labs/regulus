@@ -17,9 +17,10 @@ MANIFEST_DIR=./
 
 export TPL_FWD_MODE=mac
 export TPL_NUMCPUS=4
+export TPL_HUGEPAGES_1GI=${TPL_HUGEPAGES_1GI:-4Gi}
 envsubst '$MCP' < ${REG_TEMPLATES}/run.sh.template > ${MANIFEST_DIR}/run.sh
 envsubst '$TPL_MLXSUP,$TPL_SW_MODE,$TPL_FWD_MODE' <  ${REG_TEMPLATES}/general/trex-txrx/mv-params.json.template >  ${MANIFEST_DIR}/mv-params.json
-envsubst '$TPL_NUMCPUS' <  ${REG_TEMPLATES}/resources.json.template >  ${MANIFEST_DIR}/resources.json
+envsubst '$TPL_NUMCPUS,$TPL_HUGEPAGES_1GI' <  ${REG_TEMPLATES}/resources.json.template >  ${MANIFEST_DIR}/resources.json
 envsubst '' <  ${REG_TEMPLATES}/annotations.json.template  > ${MANIFEST_DIR}/annotations.json
 
 cp ${REG_COMMON}/tool-params.json.template  ${MANIFEST_DIR}/tool-params.json

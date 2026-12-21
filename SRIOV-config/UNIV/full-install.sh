@@ -27,6 +27,8 @@ fi
 #set -euo pipefail
 source ../setting.env
 source ./functions.sh
+# Default the SR-IOV resource name in case setting.env predates this option.
+export SRIOV_RESOURCE_NAME=${SRIOV_RESOURCE_NAME:-regulus_nic}
 
 parse_args $@
 
@@ -204,7 +206,7 @@ function config_SriovNetworkNodePolicy {
         exit
     fi
  
-    envsubst '$MCP,$REGULUS_INTERFACE_PCI,$REGULUS_INTERFACE,$SRIOV_MTU' < templates/${NIC_MODEL}/sriov-node-policy.yaml.template > ${MANIFEST_DIR}/sriov-node-policy.yaml
+    envsubst '$MCP,$REGULUS_INTERFACE_PCI,$REGULUS_INTERFACE,$SRIOV_MTU,$SRIOV_RESOURCE_NAME' < templates/${NIC_MODEL}/sriov-node-policy.yaml.template > ${MANIFEST_DIR}/sriov-node-policy.yaml
     echo "generating ${MANIFEST_DIR}/sriov-node-policy.yaml: done"
     # step 2 - apply
 

@@ -59,4 +59,4 @@ if [[ ! "$@" =~ --execution-label ]]; then
 fi
 
 # Pass base-url and metadata to Python module
-python3.9 -m build_report.reg-report --base-url "$BASE_URL" $ARGS_WITH_METADATA
+python3.11 -m build_report.reg-report --base-url "$BASE_URL" $ARGS_WITH_METADATA

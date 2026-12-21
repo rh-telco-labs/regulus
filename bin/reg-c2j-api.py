@@ -287,6 +287,9 @@ def transform_k8s_to_kube(k8s_endpoint, pod_groups=None):
                     val = True
                 elif val == 0:
                     val = False
+            elif setting == "cpu-partitioning" and isinstance(val, str):
+                if val.lower() in ("true", "false"):
+                    val = val.lower() == "true"
             # Keep all other settings as-is
             default_settings[setting] = val
 

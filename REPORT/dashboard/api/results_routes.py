@@ -63,6 +63,11 @@ def init_results_routes(data_service, aggregation_service):
                 'unit': r.unit,
                 'busy_cpu': r.busy_cpu,
                 'samples_count': r.samples_count,
+                'frame_size': r.frame_size,
+                'validated_rate_pct': r.validated_rate_pct,
+                'loss_pct': r.loss_pct,
+                'latency_us': r.latency_us,
+                'bandwidth_gbps': r.bandwidth_gbps,
                 'timestamp': r.timestamp,
                 'run_id': r.run_id
             }

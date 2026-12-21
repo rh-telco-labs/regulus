@@ -19,6 +19,10 @@ if [ "${CLUSTER_TYPE}" != "STANDARD" ]; then
 fi
 export MCP
 
+# SR-IOV resource name is configurable via lab.config; default to regulus_nic
+# so existing lab.config files (which may not set it) keep working.
+export REG_SRIOV_RESOURCE_NAME=${REG_SRIOV_RESOURCE_NAME:-regulus_nic}
+
 
 # Function to get worker nodes based on match criteria
 get_worker_nodes() {
@@ -86,7 +90,7 @@ fi
 
 # Expand the configuration template
 echo "Expanding configuration template..."
-if envsubst '$MCP,$REG_SRIOV_MTU,$REG_SRIOV_NIC,$REG_SRIOV_NIC_MODEL,$OCP_WORKER_LIST' < "${REG_TEMPLATES}/setting.env.template" > "${MANIFEST_DIR}/setting.env"; then
+if envsubst '$MCP,$REG_SRIOV_MTU,$REG_SRIOV_NIC,$REG_SRIOV_NIC_MODEL,$REG_SRIOV_RESOURCE_NAME,$OCP_WORKER_LIST' < "${REG_TEMPLATES}/setting.env.template" > "${MANIFEST_DIR}/setting.env"; then
         echo "Configuration expanded successfully to ${MANIFEST_DIR}/setting.env"
     echo "Match criteria used:"
     echo "  MATCH: ${MATCH:-worker (default)}"

@@ -38,7 +38,7 @@ class ConfigurableRuleEngine:
                 ExtractionRule("benchmark", r"benchmark:\s*(.+)"),
                 ExtractionRule("run-id", r"run-id:\s*(.+)"),
                 ExtractionRule("period_length", r"period length:\s*(.+)"),
-                ExtractionRule("result", r"result:\s*\(([^)]+)\)\s*samples:\s*([0-9.]+)\s*mean:\s*([0-9.]+)\s*min:\s*([0-9.]+)\s*max:\s*([0-9.]+)", "trafficgen_result")
+                ExtractionRule("result", r"result:\s*\(([^)]+)\)\s*samples:\s*([0-9.]+)(?:\s+[0-9.]+)*\s*mean:\s*([0-9.]+)\s*min:\s*([0-9.]+)\s*max:\s*([0-9.]+)", "trafficgen_result")
             ],
             metadata_rules=[
                 ExtractionRule("tags", r"tags:\s*(.+)"),

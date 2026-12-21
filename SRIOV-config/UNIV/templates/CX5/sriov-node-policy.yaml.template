@@ -5,7 +5,7 @@ metadata:
   name: regulus-sriov-node-policy 
   namespace: openshift-sriov-network-operator
 spec:
-  resourceName: regulus_nic
+  resourceName: ${SRIOV_RESOURCE_NAME}
   nodeSelector:
     node-role.kubernetes.io/$MCP: "" 
   priority: 5

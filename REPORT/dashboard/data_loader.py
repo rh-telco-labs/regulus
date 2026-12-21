@@ -6,11 +6,82 @@ structured access to the performance data.
 """
 
 import json
+import lzma
+from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass, field
 from datetime import datetime
 import re
+
+
+@lru_cache(maxsize=256)
+def _dpdk_validation_metrics(regulus_data: str, validation_runtime: Optional[int]) -> Dict[str, Any]:
+    """Read successful validation trials for a DPDK result summary."""
+    match = re.fullmatch(
+        r'S1_GROUP/DPDK/INGRESS/FRAME-(\d+)/(run-[^/]+)/result-summary\.txt',
+        regulus_data,
+    )
+    if not match:
+        return {}
+
+    metrics = {'frame_size': int(match.group(1))}
+    if validation_runtime is None:
+        return metrics
+
+    run_dir = (
+        Path(__file__).resolve().parents[2] / 'S1_GROUP/DPDK/INGRESS'
+        / f'FRAME-{match.group(1)}' / match.group(2)
+    )
+    rates, losses, latencies, bandwidths = [], [], [], []
+    artifacts = run_dir.glob('trafficgen--*/run/iterations/iteration-*/sample-*/client/1/binary-search.json.xz')
+    for artifact in artifacts:
+        try:
+            with lzma.open(artifact, 'rt', encoding='utf-8') as stream:
+                trials = json.load(stream).get('trials', [])
+            validation = next(
+                (trial for trial in reversed(trials)
+                 if trial.get('result') == 'pass'
+                 and int(trial.get('trial_params', {}).get('runtime', -1)) == validation_runtime),
+                None,
+            )
+            if validation is None:
+                continue
+            rates.append(float(validation['rate']))
+            stats = validation.get('stats', {})
+            port_bandwidths = [
+                float(port['rx_l1_bps']) / 1_000_000_000
+                for port in stats.values()
+                if isinstance(port, dict) and port.get('rx_active')
+                and port.get('rx_l1_bps') is not None
+            ]
+            if port_bandwidths:
+                bandwidths.append(max(port_bandwidths))
+            directional_losses = [
+                float(direction['rx_lost_packets_pct'])
+                for direction in stats.get('directional', {}).values()
+                if direction.get('active') and direction.get('rx_lost_packets_pct') is not None
+            ]
+            if directional_losses:
+                losses.append(max(directional_losses))
+            latencies.extend(
+                float(port['rx_latency_average'])
+                for port in stats.values()
+                if isinstance(port, dict) and port.get('rx_latency_packets', 0) > 0
+                and port.get('rx_latency_average', -1) >= 0
+            )
+        except (OSError, ValueError, KeyError, TypeError, lzma.LZMAError):
+            continue
+
+    if rates:
+        metrics['validated_rate_pct'] = sum(rates) / len(rates)
+    if losses:
+        metrics['loss_pct'] = sum(losses) / len(losses)
+    if latencies:
+        metrics['latency_us'] = sum(latencies) / len(latencies)
+    if bandwidths:
+        metrics['bandwidth_gbps'] = sum(bandwidths) / len(bandwidths)
+    return metrics
 
 
 @dataclass
@@ -50,6 +121,11 @@ class BenchmarkResult:
     unit: Optional[str] = None
     busy_cpu: Optional[float] = None
     samples_count: Optional[int] = None
+    frame_size: Optional[int] = None
+    validated_rate_pct: Optional[float] = None
+    loss_pct: Optional[float] = None
+    latency_us: Optional[float] = None
+    bandwidth_gbps: Optional[float] = None
 
     # Metadata
     timestamp: Optional[str] = None
@@ -283,6 +359,11 @@ class ReportLoader:
             if not isinstance(common_params, dict):
                 common_params = {}
 
+            dpdk_metrics = (
+                _dpdk_validation_metrics(regulus_data, self._parse_int(common_params.get('validation-runtime')))
+                if benchmark == 'trafficgen' else {}
+            )
+
             key_tags = file_result.get('key_tags', {})
             if not isinstance(key_tags, dict):
                 key_tags = {}
@@ -366,7 +447,12 @@ class ReportLoader:
                         stddevpct=result.get('stddevpct'),
                         unit=result.get('type'),  # "Gbps", "rx-Gbps", etc.
                         busy_cpu=result.get('busyCPU'),
-                        samples_count=result.get('samples_count')
+                        samples_count=result.get('sample_count', iteration.get('sample_count')),
+                        frame_size=dpdk_metrics.get('frame_size'),
+                        validated_rate_pct=dpdk_metrics.get('validated_rate_pct'),
+                        loss_pct=dpdk_metrics.get('loss_pct'),
+                        latency_us=dpdk_metrics.get('latency_us'),
+                        bandwidth_gbps=dpdk_metrics.get('bandwidth_gbps'),
                     )
 
                     benchmark_results.append(bench_result)

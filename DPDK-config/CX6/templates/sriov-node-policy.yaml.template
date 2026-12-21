@@ -10,10 +10,10 @@ spec:
   needVhostNet: true
   nicSelector:
     pfNames:
-    - ${INTERFACE}
+    - ${INTERFACE}#61-62
   nodeSelector:
     node-role.kubernetes.io/$MCP: "" 
-  numVfs: 1 
+  numVfs: 63
   mtu: ${SRIOV_MTU}
   priority: 5
   resourceName: mlxnic_$DIR

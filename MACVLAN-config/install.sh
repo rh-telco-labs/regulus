@@ -15,7 +15,7 @@ parse_args $@
 mkdir -p ${MANIFEST_DIR}/
 
 if oc get network.config.openshift.io cluster -o jsonpath='{.spec.clusterNetwork[*].cidr}' | grep -q ":"; then
-    export REG_IPV6_RANGE=',{"range_v6": "2001::00/64"}'
+    export REG_IPV6_RANGE=',{"range": "2001::00/64"}'
 else
     export REG_IPV6_RANGE=""
 fi

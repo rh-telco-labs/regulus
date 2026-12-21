@@ -4,7 +4,7 @@ kind: NetworkAttachmentDefinition
 metadata:
   name:  regulus-sriov-net
   annotations:
-    k8s.v1.cni.cncf.io/resourceName: openshift.io/regulus_nic
+    k8s.v1.cni.cncf.io/resourceName: openshift.io/${SRIOV_RESOURCE_NAME}
 spec:
   config: '{
   "type": "sriov",

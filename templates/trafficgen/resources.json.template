@@ -2,11 +2,11 @@
     "requests": {
         "cpu": "$TPL_NUMCPUS",
         "memory": "1000Mi",
-        "hugepages-1Gi": "4Gi"
+        "hugepages-1Gi": "$TPL_HUGEPAGES_1GI"
     },
     "limits": {
         "cpu": "$TPL_NUMCPUS",
         "memory": "1000Mi",
-        "hugepages-1Gi": "4Gi"
+        "hugepages-1Gi": "$TPL_HUGEPAGES_1GI"
     }
 }

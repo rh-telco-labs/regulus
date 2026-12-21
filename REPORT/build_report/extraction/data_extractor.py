@@ -393,7 +393,7 @@ class RegexDataExtractor:
 
     def _extract_trafficgen_result(self, line: str) -> Dict[str, Any]:
         """Extract trafficgen result format from a single line."""
-        pattern = r'result:\s*\(([^)]+)\)\s*samples:\s*([0-9.]+)\s*mean:\s*([0-9.]+)\s*min:\s*([0-9.]+)\s*max:\s*([0-9.]+)'
+        pattern = r'result:\s*\(([^)]+)\)\s*samples:\s*([0-9.]+)(?:\s+[0-9.]+)*\s*mean:\s*([0-9.]+)\s*min:\s*([0-9.]+)\s*max:\s*([0-9.]+)'
         
         match = re.search(pattern, line, re.IGNORECASE)
         if match:
