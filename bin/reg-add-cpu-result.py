@@ -18,10 +18,33 @@ def parse_source_file(source_path):
     with open(source_path, 'r') as f:
         content = f.read()
 
-    # Try to extract metric type labels if present (e.g., "uperf-Gbps", "iperf-rx-Gbps")
-    # Otherwise assume single metric
+    # Multi-bench emits three named metrics (uperf Gbps, uperf connections-sec,
+    # iperf rx-Gbps) as "mean stddevpct" pairs packed onto one combined
+    # "uperf TPUT, cps, iperf TPUT:" line (see reg-gen-summary's show-all/
+    # show-uperf-tput/show-cps/show-iperf-tput). Map each mean to its own
+    # metric name here so it can't be assigned to the wrong result line later;
+    # the stddevpct values are discarded since they are already correct in
+    # the destination file.
+    mbench_match = re.search(r'uperf TPUT, cps, iperf TPUT:\s+([\d.\s]+)', content)
+    if mbench_match:
+        nums = [float(x) for x in mbench_match.group(1).split()]
+        if len(nums) < 6:
+            print(f"Error: expected 6 multi-bench TPUT/cps values, found {len(nums)}")
+            sys.exit(1)
+        tput_by_metric = {
+            'uperf::Gbps': nums[0],
+            'uperf::connections-sec': nums[2],
+            'iperf::rx-Gbps': nums[4],
+        }
+        cpu_match = re.search(r'CPU:\s+([\d.\s]+)', content)
+        cpu_values = [float(x) for x in cpu_match.group(1).split()] if cpu_match else []
+        return {
+            'tput': None,
+            'tput_by_metric': tput_by_metric,
+            'cpu': cpu_values,
+        }
 
-    # Extract TPUT values
+    # Mono-bench: a single metric, one TPUT value per iteration.
     tput_match = re.search(r'TPUT:\s+([\d.\s]+)', content)
 
     if not tput_match:
@@ -40,6 +63,7 @@ def parse_source_file(source_path):
 
     return {
         'tput': tput_values,
+        'tput_by_metric': None,
         'cpu': cpu_values
     }
 
@@ -137,10 +161,15 @@ def update_destination_file(dest_path, values, output_path=None, target_metric=N
     with open(dest_path, 'r') as f:
         lines = f.readlines()
 
-    # If target_metric is specified, use old behavior (filter by metric)
-    # If target_metric is None, update ALL iterations in order
-    if target_metric is None:
-        # Show all metrics found but update all of them
+    tput_by_metric = values.get('tput_by_metric')
+
+    if tput_by_metric is not None:
+        # Multi-bench: each result line carries its own metric name, so match
+        # the TPUT value to that name instead of to line position. This is
+        # what prevents, e.g., uperf::Gbps's value from landing on the
+        # iperf::rx-Gbps line.
+        print(f"Multi-bench TPUT values by metric: {tput_by_metric}")
+    elif target_metric is None:
         all_metrics = []
         for line in lines:
             if 'result:' in line:
@@ -154,11 +183,33 @@ def update_destination_file(dest_path, values, output_path=None, target_metric=N
 
     updated_lines = []
     iteration_count = 0
+    cpu_index = 0
 
     for i, line in enumerate(lines):
         # Check for result line
         if 'result:' in line:
             metric_type = extract_metric_type(line)
+
+            if tput_by_metric is not None:
+                if metric_type in tput_by_metric:
+                    tput_value = tput_by_metric[metric_type]
+                    # Multi-bench has a single SUT-wide CPU mean for the whole
+                    # mixed workload, not one per metric, so apply it to every
+                    # metric line rather than consuming it positionally (which
+                    # would only land it on the first line processed).
+                    cpu_value = values['cpu'][0] if values['cpu'] else None
+
+                    updated_line = update_result_line(line, tput_value, cpu_value)
+                    updated_lines.append(updated_line)
+
+                    print(f"Updated {metric_type}: TPUT={tput_value}" +
+                          (f", CPU={cpu_value}" if cpu_value else ""))
+
+                    cpu_index += 1
+                else:
+                    print(f"Warning: no multi-bench TPUT value for metric '{metric_type}' (left unchanged)")
+                    updated_lines.append(line)
+                continue
 
             # If target_metric is None, update ALL iterations
             # If target_metric is specified, only update matching metric type
@@ -187,7 +238,7 @@ def update_destination_file(dest_path, values, output_path=None, target_metric=N
             updated_lines.append(line)
 
     # Check if we used all values
-    if iteration_count < len(values['tput']):
+    if tput_by_metric is None and iteration_count < len(values['tput']):
         print(f"Warning: Source has {len(values['tput'])} values but only {iteration_count} iterations were updated")
 
     # Write to output file
@@ -196,10 +247,13 @@ def update_destination_file(dest_path, values, output_path=None, target_metric=N
         f.writelines(updated_lines)
 
     print(f"\nSuccessfully updated {output_file}")
-    print(f"Updated {iteration_count} iterations" + (f" for metric: {target_metric}" if target_metric else " (all metrics)"))
-    print(f"TPUT values applied: {', '.join(str(v) for v in values['tput'][:iteration_count])}")
-    if values['cpu']:
-        print(f"CPU values applied: {', '.join(str(v) for v in values['cpu'][:iteration_count])}")
+    if tput_by_metric is not None:
+        print(f"Updated {cpu_index} metric(s) by name: {', '.join(tput_by_metric.keys())}")
+    else:
+        print(f"Updated {iteration_count} iterations" + (f" for metric: {target_metric}" if target_metric else " (all metrics)"))
+        print(f"TPUT values applied: {', '.join(str(v) for v in values['tput'][:iteration_count])}")
+        if values['cpu']:
+            print(f"CPU values applied: {', '.join(str(v) for v in values['cpu'][:iteration_count])}")
 
 def main():
     if len(sys.argv) < 3:
@@ -218,7 +272,10 @@ def main():
 
     # Parse source file
     values = parse_source_file(source_file)
-    print(f"Found {len(values['tput'])} TPUT values in source file: {values['tput']}")
+    if values.get('tput_by_metric') is not None:
+        print(f"Found multi-bench TPUT values by metric: {values['tput_by_metric']}")
+    else:
+        print(f"Found {len(values['tput'])} TPUT values in source file: {values['tput']}")
     if values['cpu']:
         print(f"Found {len(values['cpu'])} CPU values in source file: {values['cpu']}")
 

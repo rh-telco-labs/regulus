@@ -235,10 +235,15 @@ function get_sut_ifname {
     curl -s -X POST "${CRUCIBLE_API_URL}/api/v1/metric-data" -H 'Content-Type: application/json' -d "{\"period\": \"$PP\", \"source\": \"sar-net\", \"type\": \"L2-Gbps\", \"breakout\": \"hostname=$g_sut_name,type=physical,direction,dev\"}" 2>/dev/null > $tempfile
 
     # get the highest valie . -g: sort float, -r: rever highest on top - head -1: get the first line
-    gbps_value=$(jq '.values[][].value' $tempfile | sort -rg | head -1)
+    gbps_value=$(jq '.values[][].value' $tempfile 2>/dev/null | sort -rg | head -1)
 
-    # extracft interface name
-    g_IFNAME=$(jq '.values | to_entries[] | select(.value[].value == '$gbps_value')' $tempfile | grep key | sed -n 's/.*"key": ".*<\([a-zA-Z0-9]*\)>.*/\1/p')
+    # extracft interface name. Guard against an empty gbps_value (no data
+    # found for this hostname/period): comparing against an empty value
+    # produces an invalid jq filter, which would otherwise silently wipe out
+    # g_IFNAME instead of leaving the previous/default value in place.
+    if [ -n "$gbps_value" ]; then
+        g_IFNAME=$(jq --argjson value "$gbps_value" '.values | to_entries[] | select(.value[].value == $value)' $tempfile 2>/dev/null | grep key | sed -n 's/.*"key": ".*<\([a-zA-Z0-9]*\)>.*/\1/p')
+    fi
     rm $tempfile
 }
 
@@ -394,10 +399,14 @@ function sut_cpu_accum {
     local sut_cpu=0
     DPRINT $LINENO "CMD: sut_cpu_accum"
 
-    # grep for "value": 54.29825981303105
-    echo CMD: HTTP API metric query --source mpstat --type Busy-CPU --period $1 --breakout hostname=$g_sut_name
-    # sed to remove other text before json object
-    sut_cpu=$(curl -s -X POST "${CRUCIBLE_API_URL}/api/v1/metric-data" -H 'Content-Type: application/json' -d "{\"period\": \"$1\", \"source\": \"mpstat\", \"type\": \"Busy-CPU\", \"breakout\": \"hostname=$g_sut_name\"}" 2>/dev/null | jq '.values[] | .[0].value')
+    # Query the plain "hostname" breakout (the same shape get_sut_hostname
+    # already queries successfully) and pick out the SUT's own entry by key,
+    # instead of a "hostname=value" filtered breakout. The filtered form can
+    # come back with no values right after a run even though this same
+    # host's data is present under the unfiltered breakout.
+    echo CMD: HTTP API metric query --source mpstat --type Busy-CPU --period $1 --breakout hostname
+    sut_cpu=$(curl -s -X POST "${CRUCIBLE_API_URL}/api/v1/metric-data" -H 'Content-Type: application/json' -d "{\"period\": \"$1\", \"source\": \"mpstat\", \"type\": \"Busy-CPU\", \"breakout\": \"hostname\"}" 2>/dev/null | jq --arg key "<$g_sut_name>" '.values[$key][0].value' 2>/dev/null)
+    sut_cpu=$(to_decimal ${sut_cpu:-0})
 
     sut_cpusum=$(calc $sut_cpusum + $sut_cpu)
     DPRINT $LINENO "sut_cpu=$sut_cpu sut_cpusum=$sut_cpusum"
@@ -463,17 +472,25 @@ function f_l2_tput_accum {
     local hostname=$1
     local ifname=$2
     local PP=$3
-    local gbps;
+    local tempfile=$(mktemp)
 
-    echo CMD: HTTP API metric query --period $PP --source sar-net --type L2-Gbps --breakout hostname=$hostname,type=physical,direction,dev=$ifname
-    rx_gbps=$(curl -s -X POST "${CRUCIBLE_API_URL}/api/v1/metric-data" -H 'Content-Type: application/json' -d "{\"period\": \"$PP\", \"source\": \"sar-net\", \"type\": \"L2-Gbps\", \"breakout\": \"hostname=$hostname,type=physical,direction=rx,dev=$ifname\"}" 2>/dev/null | jq -r '.values[][].value' 2>/dev/null)
+    # Single query broken out by direction+dev (the same shape get_sut_ifname
+    # already queries successfully), then pick out this interface's rx/tx
+    # entries by key, instead of two fully "hostname=..,direction=..,dev=.."
+    # filtered queries. The fully-filtered form can come back with no values
+    # right after a run even though this same data is present here.
+    echo CMD: HTTP API metric query --period $PP --source sar-net --type L2-Gbps --breakout hostname=$hostname,type=physical,direction,dev
+    curl -s -X POST "${CRUCIBLE_API_URL}/api/v1/metric-data" -H 'Content-Type: application/json' -d "{\"period\": \"$PP\", \"source\": \"sar-net\", \"type\": \"L2-Gbps\", \"breakout\": \"hostname=$hostname,type=physical,direction,dev\"}" 2>/dev/null > $tempfile
+
+    rx_gbps=$(jq --arg key "<$hostname>-<physical>-<rx>-<$ifname>" '.values[$key][0].value' $tempfile 2>/dev/null)
     rx_gbps=$(to_decimal ${rx_gbps:-0})
     l2_rx_accum=$(calc $l2_rx_accum + $rx_gbps)
 
-    tx_gbps=$(curl -s -X POST "${CRUCIBLE_API_URL}/api/v1/metric-data" -H 'Content-Type: application/json' -d "{\"period\": \"$PP\", \"source\": \"sar-net\", \"type\": \"L2-Gbps\", \"breakout\": \"hostname=$hostname,type=physical,direction=tx,dev=$ifname\"}" 2>/dev/null | jq -r '.values[][].value' 2>/dev/null)
+    tx_gbps=$(jq --arg key "<$hostname>-<physical>-<tx>-<$ifname>" '.values[$key][0].value' $tempfile 2>/dev/null)
     tx_gbps=$(to_decimal ${tx_gbps:-0})
     l2_tx_accum=$(calc $l2_tx_accum + $tx_gbps)
 
+    rm -f $tempfile
     ((l2_div++))
     #echo HN:184 csid=$1 ifname=$2  PP=$3 l2_rx/tx_accum=$l2_rx_accum/$l2_tx_accum
     echo rx/tx=$rx_gbps/$tx_gbps
@@ -611,7 +628,7 @@ function f-gen-summ {
             # When seeing line "primary period-id: FF1FE266-EFDC-11EC-B247-A157F86639B4", start new submetric mean computation.
             if [[ "$line" =~ .*"primary".* ]]; then
                 #echo "HN primary line: ${line}"
-                pp=$(echo $line | awk -F ':' '{print $2}')
+                pp=$(echo $line | awk -F ':' '{print $2}' | tr -d '[:space:]')
                 cpu_accum $pp
                 iperf_loss_accum $pp
             fi
@@ -687,7 +704,7 @@ function f-gen-summ {
             # When seeing line "primary period-id: FF1FE266-EFDC-11EC-B247-A157F86639B4", start new submetric mean computation.
             if [[ "$line" =~ .*"primary".* ]]; then
                 echo "HN primary line: ${line}"
-                pp=$(echo $line | awk -F ':' '{print $2}')
+                pp=$(echo $line | awk -F ':' '{print $2}' | tr -d '[:space:]')
                 if [ "$g_sut_name" == "" ]; then
                     # No SUT hint from tags -- auto-detect from max CPU
                     get_sut_hostname $pp
@@ -698,13 +715,22 @@ function f-gen-summ {
                     local saved_sut="$g_sut_name"
                     get_sut_hostname $pp
                     local heuristic_sut="$g_sut_name"
-                    g_sut_name="$saved_sut"
 
-                    if [ "$heuristic_sut" != "$g_sut_name" ]; then
-                        echo "WARNING: SUT tag hint ($g_sut_name) disagrees with max-CPU heuristic ($heuristic_sut)" >&2
-                        echo "WARNING: Using SUT from tag: $g_sut_name (tag takes precedence)" >&2
+                    if [ "$heuristic_sut" != "$saved_sut" ]; then
+                        # The tag hint (e.g. "sut=worker-0") is often a
+                        # Kubernetes nodeSelector label, not the hostname
+                        # metric-data is actually indexed under (e.g. a node
+                        # FQDN). Querying mpstat/sar-net by the tag value in
+                        # that case returns nothing, so prefer the heuristic
+                        # hostname here -- it comes straight from the
+                        # metric-data breakout, so it is guaranteed to be
+                        # queryable. get_sut_hostname already left g_sut_name
+                        # set to it.
+                        echo "WARNING: SUT tag hint ($saved_sut) disagrees with max-CPU heuristic ($heuristic_sut)" >&2
+                        echo "WARNING: Using max-CPU heuristic ($heuristic_sut) for metric queries" >&2
                     else
-                        echo "SUT hint ($g_sut_name) confirmed by max-CPU heuristic"
+                        g_sut_name="$saved_sut"
+                        echo "SUT hint ($saved_sut) confirmed by max-CPU heuristic"
                     fi
                     get_sut_ifname $pp
                     g_sut_validated="1"
@@ -712,7 +738,7 @@ function f-gen-summ {
                 # accumlate non-primary metrics i.e cpu and loss and L2 stats
                 cpu_accum $pp
                 iperf_loss_accum $pp
-                f_l2_tput_accum $g_sut_name $g_IFNAME $pp
+                f_l2_tput_accum "$g_sut_name" "$g_IFNAME" "$pp"
             fi
         
             # Output "result: (...) samples: 0.26 mean: 0.26 min: 0.26 max: 0.26 stddev: NaN stddevpct: NaN",
