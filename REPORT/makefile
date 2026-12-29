@@ -12,7 +12,9 @@
         clean
 
 # Configuration
-PYTHON := python3
+# dashboard.data_loader (used by flatten_to_es.py) requires Python 3.7+ (dataclasses
+# module). RHEL 8's default `python3` is 3.6, so prefer a newer interpreter if present.
+PYTHON := $(shell command -v python3.11 2>/dev/null || command -v python3)
 BUILD_REPORT_DIR := build_report
 DASHBOARD_DIR := dashboard
 ES_INTEGRATION_DIR := es_integration

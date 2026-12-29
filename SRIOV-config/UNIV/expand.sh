@@ -23,6 +23,10 @@ export MCP
 # so existing lab.config files (which may not set it) keep working.
 export REG_SRIOV_RESOURCE_NAME=${REG_SRIOV_RESOURCE_NAME:-regulus_nic}
 
+# Optional VF range (e.g. "16-23") to restrict the policy to a subset of the
+# PF's VFs; default to empty so existing lab.config files keep working.
+export REG_SRIOV_VF_RANGE=${REG_SRIOV_VF_RANGE:-}
+
 
 # Function to get worker nodes based on match criteria
 get_worker_nodes() {
@@ -90,7 +94,7 @@ fi
 
 # Expand the configuration template
 echo "Expanding configuration template..."
-if envsubst '$MCP,$REG_SRIOV_MTU,$REG_SRIOV_NIC,$REG_SRIOV_NIC_MODEL,$REG_SRIOV_RESOURCE_NAME,$OCP_WORKER_LIST' < "${REG_TEMPLATES}/setting.env.template" > "${MANIFEST_DIR}/setting.env"; then
+if envsubst '$MCP,$REG_SRIOV_MTU,$REG_SRIOV_NIC,$REG_SRIOV_NIC_MODEL,$REG_SRIOV_RESOURCE_NAME,$REG_SRIOV_VF_RANGE,$OCP_WORKER_LIST' < "${REG_TEMPLATES}/setting.env.template" > "${MANIFEST_DIR}/setting.env"; then
         echo "Configuration expanded successfully to ${MANIFEST_DIR}/setting.env"
     echo "Match criteria used:"
     echo "  MATCH: ${MATCH:-worker (default)}"

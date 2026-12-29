@@ -12,11 +12,10 @@ spec:
   mtu: ${SRIOV_MTU}
   numVfs: 64 
   nicSelector:
-    deviceID: "101d"
     vendor: "15b3"
     rootDevices:
     - ${REGULUS_INTERFACE_PCI}
     pfNames:
-    - ${REGULUS_INTERFACE}
+    - ${PF_SELECTOR}
   deviceType: netdevice
   isRdma: true

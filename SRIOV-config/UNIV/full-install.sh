@@ -29,6 +29,8 @@ source ../setting.env
 source ./functions.sh
 # Default the SR-IOV resource name in case setting.env predates this option.
 export SRIOV_RESOURCE_NAME=${SRIOV_RESOURCE_NAME:-regulus_nic}
+# Default the VF range in case setting.env predates this option.
+export REGULUS_VF_RANGE=${REGULUS_VF_RANGE:-}
 
 parse_args $@
 
@@ -205,8 +207,17 @@ function config_SriovNetworkNodePolicy {
         echo "Please check for valid NIC_MODEL in setting.env"
         exit
     fi
- 
-    envsubst '$MCP,$REGULUS_INTERFACE_PCI,$REGULUS_INTERFACE,$SRIOV_MTU,$SRIOV_RESOURCE_NAME' < templates/${NIC_MODEL}/sriov-node-policy.yaml.template > ${MANIFEST_DIR}/sriov-node-policy.yaml
+
+    # REGULUS_VF_RANGE (e.g. "16-23") restricts the policy to a subset of the
+    # PF's VFs via the pfNames "#<range>" syntax. Leave it unset to select the
+    # whole PF, matching the previous behavior.
+    if [ -n "${REGULUS_VF_RANGE}" ]; then
+        export PF_SELECTOR="${REGULUS_INTERFACE}#${REGULUS_VF_RANGE}"
+    else
+        export PF_SELECTOR="${REGULUS_INTERFACE}"
+    fi
+
+    envsubst '$MCP,$REGULUS_INTERFACE_PCI,$PF_SELECTOR,$SRIOV_MTU,$SRIOV_RESOURCE_NAME' < templates/${NIC_MODEL}/sriov-node-policy.yaml.template > ${MANIFEST_DIR}/sriov-node-policy.yaml
     echo "generating ${MANIFEST_DIR}/sriov-node-policy.yaml: done"
     # step 2 - apply
 

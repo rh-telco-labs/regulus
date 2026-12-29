@@ -19,6 +19,19 @@ export OCP_WORKER_2=""
 # The list of external host/RHEL that will host INGRESS,EGRESS and TREX. Example BM_HOSTS="host_1 host_2 host_3"
 export BM_HOSTS=""
 
+# Worker node selection for SRIOV/HWOL/etc node-role matching (see
+# templates/common/worker_labels.config). Support one MATCH label and one
+# MATCH_NOT label. Leave empty to use the defaults: MATCH="worker",
+# MATCH_NOT_1="control-plane", MATCH_NOT_2="master".
+export MATCH=""
+export MATCH_NOT_1=""
+export MATCH_NOT_2=""
+
+# MachineConfigPool name that SRIOV/HWOL/PAO/MACVLAN/DPDK/METALLB install
+# scripts target (see SRIOV-config/config.env). Use "master" for SNO/3-node
+# compact clusters. Leave empty to use the default "reghwol".
+export MCP=""
+
 # Provide OVNK primary interface info
 export REG_OVN_NIC=
 export REG_OVN_NIC_MODEL=
@@ -33,6 +46,11 @@ export REG_SRIOV_NIC_MODEL=""   # valid models: CX5,CX6,E810,E820,X710,XXV710,BF
 # SR-IOV device-plugin resource name (the name under openshift.io/). Must be unique
 # per policy. Leave empty to use the default "regulus_nic".
 export REG_SRIOV_RESOURCE_NAME=""
+# Optional: restrict the SriovNetworkNodePolicy to a subset of the PF's VFs,
+# e.g. "16-23" to split a NIC's VF pool across multiple policies/resources.
+# Rendered as pfNames: ["<REG_SRIOV_NIC>#<REG_SRIOV_VF_RANGE>"]. Leave empty
+# to select the whole PF.
+export REG_SRIOV_VF_RANGE=""
 
 # For MACVLAN
 export REG_MACVLAN_NIC=""

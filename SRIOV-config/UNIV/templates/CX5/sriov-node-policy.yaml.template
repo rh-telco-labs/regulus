@@ -16,6 +16,6 @@ spec:
     rootDevices:
     - ${REGULUS_INTERFACE_PCI}
     pfNames:
-    - ${REGULUS_INTERFACE}
+    - ${PF_SELECTOR}
   deviceType: netdevice
   isRdma: true
